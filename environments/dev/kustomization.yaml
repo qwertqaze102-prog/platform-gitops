@@ -1,0 +1,19 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: commerce
+resources:
+  - ../../platform/namespaces
+  - ../../apps/payments-api/base
+  - ../../apps/storefront-web/base
+  - ../../platform/ingress
+  - ../../platform/monitoring
+images:
+  - name: ghcr.io/example/payments-api
+    newTag: 1.4.2-dev
+  - name: ghcr.io/example/storefront-web
+    newTag: 1.4.2-dev
+replicas:
+  - name: payments-api
+    count: 1
+  - name: storefront-web
+    count: 1
