@@ -1,21 +1,41 @@
 # platform-gitops
 
-GitOps monorepo for a multi-environment application platform.
+[![validate](https://github.com/qwertqaze102-prog/platform-gitops/actions/workflows/validate.yml/badge.svg)](https://github.com/qwertqaze102-prog/platform-gitops/actions/workflows/validate.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-10b981?style=flat-square)](./LICENSE)
+![Kustomize](https://img.shields.io/badge/Kustomize-v5.4-38bdf8?style=flat-square)
 
-This repository is the source of truth for application workloads and platform components.
-Changes are promoted through Git: `dev` → `stage` → `prod`.
+GitOps monorepo acting as the single source of truth for multi-environment Kubernetes workloads and shared platform components. Changes move progressively through Git: `dev` → `stage` → `prod`.
 
-## Layout
+## Promotion Flow
+
+```mermaid
+flowchart LR
+    PR["Pull Request"] --> CI["CI: kustomize build<br/>dev / stage / prod"]
+    CI --> DEV["environments/dev<br/>1 replica · auto-sync"]
+    DEV --> STAGE["environments/stage<br/>2 replicas · rc tag"]
+    STAGE --> PROD["environments/prod<br/>3 replicas · release tag"]
+    PROD -.->|"git revert"| ROLLBACK["Rollback"]
+```
+
+## Repository Layout
 
 ```text
-apps/payments-api
-apps/storefront-web
-platform/namespaces
-platform/ingress
-platform/monitoring
-environments/{dev,stage,prod}
-bootstrap/root-app.yaml
+apps/
+  payments-api/base/      # Deployment, Service, ServiceAccount, NetworkPolicy
+  storefront-web/base/    # Deployment, Service, ServiceAccount, NetworkPolicy
+platform/
+  namespaces/             # commerce (restricted PSS), platform-monitoring, ingress-nginx
+  ingress/                # NGINX Ingress + cert-manager TLS
+  monitoring/             # Prometheus Operator ServiceMonitor
+environments/
+  dev/                    # 1 replica, 1.4.2-dev
+  stage/                  # 2 replicas, 1.4.2-rc.1
+  prod/                   # 3 replicas, 1.4.2
+bootstrap/
+  root-app.yaml           # Argo CD app-of-apps entrypoint
 docs/
+  promotion.md
+  incident-rollback.md
 ```
 
 ## Validate
@@ -24,17 +44,23 @@ docs/
 make validate
 ```
 
-## Apply dev
+## Apply (dev)
 
 ```bash
 kubectl apply -k environments/dev
 ```
 
-## Promotion model
-1. Merge to main (auto-sync dev)
-2. Update image tags in stage overlay
-3. After QA, update prod overlay
-4. Rollback via git revert
+## Promotion Model
+
+1. Merge to `main` (auto-sync `dev`).
+2. Promote image tags in `environments/stage/kustomization.yaml`.
+3. After QA verification, update `environments/prod/kustomization.yaml`.
+4. Roll back cleanly via `git revert` — see [docs/incident-rollback.md](./docs/incident-rollback.md) and [docs/promotion.md](./docs/promotion.md).
+
+## Related
+
+Part of the **[devops-portfolio-hub](https://github.com/qwertqaze102-prog/devops-portfolio-hub)** engineering suite.
 
 ## License
-MIT
+
+[MIT](./LICENSE)
